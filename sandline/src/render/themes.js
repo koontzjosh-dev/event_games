@@ -12,7 +12,7 @@ const PALETTES = {
     ground: '#3a2d4a', groundBand: '#4f3d61', groundEdge: '#a68bbb',
     rock: '#271d33', rockLight: '#5a4670', rider: '#1b1424', board: '#e9d7c3',
     accent: '#ff6f61', spray: '#d9c3d6', mote: '#fff3e6', coin: '#ffd36b',
-    bone: '#e6d6cf', boneShade: '#a991a6', hair: '#b8956a', lens: '#ff8f5a', balloon: '#ff8a7a',
+    trunk: '#5c4566', trunkShade: '#33263f', frond: '#566a66', frondShade: '#3e4e50', cord: '#2e2238', hair: '#b8956a', lens: '#ff8f5a', balloon: '#ff8a7a',
     stars: 0.25, sunX: 0.24, sunY: 0.6, sunR: 0.05, glow: 0.75,
   },
   day: {
@@ -21,7 +21,7 @@ const PALETTES = {
     ground: '#9b5a36', groundBand: '#b06d43', groundEdge: '#eab07a',
     rock: '#5e3420', rockLight: '#9a6040', rider: '#2c1a10', board: '#f6ead6',
     accent: '#e2463c', spray: '#f0cf9e', mote: '#fff8ea', coin: '#ffcf4a',
-    bone: '#f3e6d0', boneShade: '#c9a983', hair: '#c79a55', lens: '#ff7a3d', balloon: '#e8584a',
+    trunk: '#8a5a36', trunkShade: '#5a361e', frond: '#5f8f3e', frondShade: '#3f6a2a', cord: '#3e2616', hair: '#c79a55', lens: '#ff7a3d', balloon: '#e8584a',
     stars: 0, sunX: 0.62, sunY: 0.17, sunR: 0.045, glow: 0.55,
   },
   dusk: {
@@ -30,7 +30,7 @@ const PALETTES = {
     ground: '#2b1c37', groundBand: '#3d2849', groundEdge: '#94608a',
     rock: '#1a1124', rockLight: '#4a2f52', rider: '#120b18', board: '#f3d6b8',
     accent: '#ffb347', spray: '#d79a9a', mote: '#ffd9b8', coin: '#ffc85a',
-    bone: '#ecd2c0', boneShade: '#9c6f86', hair: '#b58a52', lens: '#ffb347', balloon: '#ffb347',
+    trunk: '#3d2a44', trunkShade: '#1f1428', frond: '#33403d', frondShade: '#232d2d', cord: '#1a1020', hair: '#b58a52', lens: '#ffb347', balloon: '#ffb347',
     stars: 0.15, sunX: 0.72, sunY: 0.56, sunR: 0.06, glow: 0.95,
   },
   night: {
@@ -39,7 +39,7 @@ const PALETTES = {
     ground: '#10152c', groundBand: '#18203d', groundEdge: '#5568aa',
     rock: '#0a0d1e', rockLight: '#2c3762', rider: '#04060d', board: '#c8d4ff',
     accent: '#7fd1ff', spray: '#8ea2d8', mote: '#cfe0ff', coin: '#ffe08a',
-    bone: '#bcc6e6', boneShade: '#5d6a9c', hair: '#7c7058', lens: '#7fd1ff', balloon: '#c49bff',
+    trunk: '#1f2646', trunkShade: '#0c1024', frond: '#1c2c3e', frondShade: '#121d2c', cord: '#6f7cb4', hair: '#7c7058', lens: '#7fd1ff', balloon: '#c49bff',
     stars: 1, sunX: 0.8, sunY: 0.2, sunR: 0.035, glow: 0.45,
   },
 };

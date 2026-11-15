@@ -4,9 +4,12 @@
 
 import { Camera } from './camera.js';
 import { THEMES, resolvePalette } from './themes.js';
-import { clamp, lerp, lerpAngle, easeOutBack, TAU, rgb } from '../core/math.js';
+import { clamp, lerp, lerpAngle, easeOutBack, TAU, rgb, hexToRgb } from '../core/math.js';
 import { RNG } from '../core/rng.js';
 import { DT, DAY_CYCLE_SECONDS, UNITS_PER_METER } from '../config.js';
+
+// Party-light bulb colours, cycled along each string.
+const BULBS = ['#ffcf5a', '#ff7a6b', '#7fe0c2', '#8fc4ff', '#ff9fd6'].map(hexToRgb);
 
 const HAIR_SEGMENTS = 7;
 
@@ -279,108 +282,134 @@ export class Renderer {
   }
 
   /**
-   * Grind rails are drawn as fossil spines: a sun-bleached backbone half-buried
-   * in the sand, ribs curving down into the dune, a tapering tail at the start
-   * and a skull at the far end. The rider grinds along the top of the spine.
+   * Grind rails are drawn as a string of party lights tied between two palm
+   * trees. The rider grinds along the taut cord; a second, looser strand swags
+   * below it for decoration. Bulbs glow more as the sky darkens.
    */
   _rails(w, pal, view) {
     const ctx = this.ctx;
+    const glow = 0.25 + 0.75 * pal.stars;
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const rail of w.rails) {
-      if (rail.x1 + 40 < view.left || rail.x0 - 40 > view.right) continue;
+      if (rail.x1 + 90 < view.left || rail.x0 - 90 > view.right) continue;
       const len = Math.hypot(rail.x1 - rail.x0, rail.y1 - rail.y0);
       const ux = (rail.x1 - rail.x0) / len, uy = (rail.y1 - rail.y0) / len;
       const at = (d) => [rail.x0 + ux * d, rail.y0 + uy * d];
       const groundAt = (x, y) => w.groundY(x) ?? y + 90;
 
-      // Leg bones holding the spine up at both ends.
-      for (const d of [10, len - 12]) {
-        const [x, y] = at(d);
-        const g = groundAt(x, y);
-        ctx.strokeStyle = pal.boneShade;
-        ctx.lineWidth = 6;
-        ctx.beginPath();
-        ctx.moveTo(x, y + 3);
-        ctx.lineTo(x - 3, g + 10);
-        ctx.stroke();
-        ctx.fillStyle = pal.boneShade;
-        ctx.beginPath();
-        ctx.arc(x, y + 4, 4.5, 0, TAU);
-        ctx.fill();
-      }
+      // Palm trees at both ends, leaning in toward the lights.
+      const [ax, ay] = at(-10), [bx, by] = at(len + 10);
+      this._palm(ax, ay, groundAt(ax - 26, ay), -1, pal, rail.x0);
+      this._palm(bx, by, groundAt(bx + 26, by), 1, pal, rail.x1);
 
-      // Ribs: pairs of arcs hanging from the spine; the far rib in shadow.
+      // Loose decorative strand swagging below the grind cord.
+      const sag = Math.min(46, len * 0.08);
+      const swag = (t) => {
+        const x = ax + (bx - ax) * t, y = ay + 8 + (by - ay) * t;
+        return [x, y + Math.sin(Math.PI * t) * sag];
+      };
+      ctx.strokeStyle = pal.cord;
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      for (let k = 0; k <= 24; k++) ctx[k ? 'lineTo' : 'moveTo'](...swag(k / 24));
+      ctx.stroke();
+
+      // The grind cord itself, taut along the rail.
+      ctx.strokeStyle = pal.cord;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.lineTo(bx, by);
+      ctx.stroke();
+
+      // Bulbs: hanging from the cord, and along the swag.
+      const bulbs = [];
       let i = 0;
-      for (let d = 24; d < len - 22; d += 22, i++) {
-        const [x, y] = at(d);
-        const g = groundAt(x, y);
-        const depth = clamp(g - y + 8, 14, 56) * (0.75 + 0.25 * Math.sin(i * 1.7));
-        for (const [col, off, wid] of [[pal.boneShade, 7, 2.6], [pal.bone, -5, 3.2]]) {
-          ctx.strokeStyle = col;
-          ctx.lineWidth = wid;
-          ctx.beginPath();
-          ctx.moveTo(x, y + 2);
-          ctx.quadraticCurveTo(x + off + 9, y + depth * 0.45, x + off, y + depth);
-          ctx.stroke();
-        }
-      }
-
-      // Backbone: a shaded bar with a knob for every vertebra.
-      ctx.strokeStyle = pal.boneShade;
-      ctx.lineWidth = 6.5;
-      ctx.beginPath();
-      ctx.moveTo(...at(-14));
-      ctx.lineTo(...at(len));
-      ctx.stroke();
-      ctx.strokeStyle = pal.bone;
-      ctx.lineWidth = 4;
-      ctx.beginPath();
-      ctx.moveTo(...at(-14));
-      ctx.lineTo(...at(len));
-      ctx.stroke();
-      ctx.fillStyle = pal.bone;
-      for (let d = 4; d < len; d += 11) {
-        const [x, y] = at(d);
+      for (let d = 16; d < len; d += 32, i++) bulbs.push([...at(d), i]);
+      const n = Math.max(3, Math.round(len / 46));
+      for (let k = 1; k < n; k++, i++) bulbs.push([...swag(k / n), i]);
+      for (const [x, y, k] of bulbs) {
+        const col = BULBS[k % BULBS.length];
+        const tw = 0.75 + 0.25 * Math.sin(this.time * 3.1 + k * 1.9 + rail.x0 * 0.01);
+        ctx.fillStyle = rgb(col, 0.07 * glow * tw);
         ctx.beginPath();
-        ctx.arc(x, y - 1.2, 2.6, 0, TAU);
+        ctx.arc(x, y + 7.5, 13, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = rgb(col, 0.2 * glow * tw);
+        ctx.beginPath();
+        ctx.arc(x, y + 7.5, 7.5, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = pal.cord;
+        ctx.fillRect(x - 1.6, y, 3.2, 3.5);
+        ctx.fillStyle = rgb(col, 0.65 + 0.35 * tw);
+        ctx.beginPath();
+        ctx.ellipse(x, y + 7.5, 3.8, 5, 0, 0, TAU);
+        ctx.fill();
+        ctx.fillStyle = `rgba(255,255,255,${0.55 * tw})`;
+        ctx.beginPath();
+        ctx.arc(x - 1.1, y + 6.2, 1.3, 0, TAU);
         ctx.fill();
       }
+    }
+  }
 
-      // Tail: shrinking vertebrae trailing back from the start.
-      for (let k = 1; k <= 4; k++) {
-        const [x, y] = at(-14 - k * 8);
-        ctx.beginPath();
-        ctx.arc(x, y + k * 1.6, 3.2 - k * 0.5, 0, TAU);
-        ctx.fill();
-      }
-
-      // Skull at the far end, facing on down the slope.
-      const [sx, sy] = at(len + 12);
-      ctx.save();
-      ctx.translate(sx, sy);
-      ctx.rotate(Math.atan2(uy, ux));
-      ctx.fillStyle = pal.bone;
+  /** A palm whose crown sits at (tx, ty), rooted at ground height gy, leaning toward the line. */
+  _palm(tx, ty, gy, side, pal, seed) {
+    const ctx = this.ctx;
+    const crownY = ty - 34;
+    const bx = tx + side * 26, by = gy + 6;
+    const cx = tx + side * 2, cy = crownY;
+    const mx = (bx + cx) / 2 + side * 14, my = (by + cy) / 2;
+    const pt = (t) => {
+      const u = 1 - t;
+      return [u * u * bx + 2 * u * t * mx + t * t * cx, u * u * by + 2 * u * t * my + t * t * cy];
+    };
+    // Trunk: tapering, with ring marks.
+    const steps = 14;
+    for (let k = 0; k < steps; k++) {
+      const [x0, y0] = pt(k / steps), [x1, y1] = pt((k + 1) / steps);
+      ctx.strokeStyle = pal.trunk;
+      ctx.lineWidth = 12 - 5 * (k / steps);
       ctx.beginPath();
-      ctx.ellipse(0, 0, 13, 9, 0, 0, TAU);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(6, -3);
-      ctx.quadraticCurveTo(22, -1, 24, 5); // snout
-      ctx.lineTo(8, 7);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = pal.bone;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.moveTo(-4, -7);
-      ctx.quadraticCurveTo(-12, -20, -2, -24); // horn
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
       ctx.stroke();
-      ctx.fillStyle = pal.boneShade;
+    }
+    ctx.strokeStyle = pal.trunkShade;
+    ctx.lineWidth = 1.6;
+    const ringN = Math.max(4, Math.round((by - cy) / 10));
+    for (let k = 1; k < ringN; k++) {
+      const t = k / ringN;
+      const [x, y] = pt(t), [x2, y2] = pt(Math.min(1, t + 0.02));
+      const nx = -(y2 - y), ny = x2 - x, nl = Math.hypot(nx, ny) || 1;
+      const hw = (12 - 5 * t) / 2;
       ctx.beginPath();
-      ctx.arc(3, -1.5, 3, 0, TAU); // eye socket
+      ctx.moveTo(x - (nx / nl) * hw, y - (ny / nl) * hw);
+      ctx.lineTo(x + (nx / nl) * hw * 0.3, y + (ny / nl) * hw * 0.3 + 2);
+      ctx.stroke();
+    }
+    // Fronds: drooping leaves fanned around the crown, swaying gently.
+    const sway = Math.sin(this.time * 1.4 + seed * 0.013) * 0.06;
+    const fronds = [-2.75, -2.25, -1.8, -1.35, -0.85, -0.4, 0.05];
+    for (let f = 0; f < fronds.length; f++) {
+      const a = fronds[f] + sway * (1 + f * 0.2);
+      const L = 58 + (f % 3) * 8;
+      const ex = cx + Math.cos(a) * L, ey = cy + Math.sin(a) * L * 0.6 + 16 + Math.abs(Math.cos(a)) * 10;
+      const qx = cx + Math.cos(a) * L * 0.5, qy = cy + Math.sin(a) * L * 0.7 - 6;
+      const nx = -(ey - cy) / L, ny = (ex - cx) / L;
+      ctx.fillStyle = f % 2 ? pal.frondShade : pal.frond;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.quadraticCurveTo(qx + nx * 12, qy + ny * 12, ex, ey);
+      ctx.quadraticCurveTo(qx - nx * 5, qy - ny * 5, cx, cy);
       ctx.fill();
-      ctx.restore();
+    }
+    ctx.fillStyle = pal.trunkShade;
+    for (const [ox, oy] of [[-4, 4], [3, 5], [0, 8]]) {
+      ctx.beginPath();
+      ctx.arc(cx + ox, cy + oy, 4, 0, TAU);
+      ctx.fill();
     }
   }
 

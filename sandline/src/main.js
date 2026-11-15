@@ -210,7 +210,7 @@ function trackQuit() {
 function startRun(factory) {
   trackQuit();
   makeMode = factory;
-  goLandscape();
+  if (isTouch && fsWanted) enterFull();
   audio.setPaused(false);
   document.activeElement?.blur();
   show(null);
@@ -223,20 +223,68 @@ function startRun(factory) {
   Stats.track('start', { level: code, attempt: attempts[code] });
 }
 
-/**
- * Phones: go full screen and lock to landscape where the browser allows it
- * (Android Chrome). iOS Safari doesn't support either; there the rotate
- * screen covers portrait, and "Add to Home Screen" gives a full-screen app.
- */
-function goLandscape() {
-  if (!isTouch) return;
-  const el = document.documentElement;
-  const req = el.requestFullscreen || el.webkitRequestFullscreen;
-  if (!req || document.fullscreenElement || document.webkitFullscreenElement) return;
-  Promise.resolve(req.call(el, { navigationUI: 'hide' }))
-    .then(() => screen.orientation?.lock?.('landscape'))
-    .catch(() => {});
+// ------------------------------------------------------------ full screen
+//
+// Browsers only enter full screen from a tap, so on phones turning to
+// landscape "arms" it and the next tap anywhere goes full screen (then locks
+// landscape on Android). Turning it off in the menu stops that. iPhone Safari
+// has no full-screen API: the switch is hidden there and nothing is attempted
+// ("Add to Home Screen" gives a full-screen app instead).
+
+const docEl = document.documentElement;
+const fsSupported = !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) &&
+  !!(docEl.requestFullscreen || docEl.webkitRequestFullscreen);
+const isFull = () => !!(document.fullscreenElement || document.webkitFullscreenElement);
+const landscape = matchMedia('(orientation: landscape)');
+let fsWanted = Store.getSetting('fullscreen', true);
+let fsArmed = isTouch && landscape.matches; // first tap after load in landscape
+
+let fsAsked = 0;
+function enterFull() {
+  if (!fsSupported || isFull() || performance.now() - fsAsked < 1000) return;
+  fsAsked = performance.now();
+  try {
+    const req = docEl.requestFullscreen || docEl.webkitRequestFullscreen;
+    Promise.resolve(req.call(docEl, { navigationUI: 'hide' }))
+      .then(() => { if (isTouch) return screen.orientation?.lock?.('landscape'); })
+      .catch(() => {});
+  } catch { /* never let full screen get in the way of playing */ }
 }
+function exitFull() {
+  try {
+    const ex = document.exitFullscreen || document.webkitExitFullscreen;
+    if (ex && isFull()) Promise.resolve(ex.call(document)).catch(() => {});
+  } catch { /* ignore */ }
+}
+
+function syncFull() {
+  const on = isFull();
+  for (const el of document.querySelectorAll('.toggle-full')) {
+    el.classList.toggle('hidden', !fsSupported);
+    el.classList.toggle('off', !on);
+    el.setAttribute('aria-pressed', String(on));
+    el.querySelector('.state').textContent = on ? 'On' : 'Off';
+  }
+}
+for (const el of document.querySelectorAll('.toggle-full')) {
+  el.addEventListener('click', () => {
+    fsArmed = false;
+    if (isFull()) { fsWanted = false; exitFull(); } else { fsWanted = true; enterFull(); }
+    Store.setSetting('fullscreen', fsWanted);
+  });
+}
+document.addEventListener('fullscreenchange', syncFull);
+document.addEventListener('webkitfullscreenchange', syncFull);
+syncFull();
+
+// Rotating a phone to landscape arms full screen for the next tap.
+landscape.addEventListener('change', (e) => { fsArmed = isTouch && e.matches; });
+window.addEventListener('pointerup', (e) => {
+  if (!fsArmed || !fsWanted || e.pointerType === 'mouse' || !landscape.matches) return;
+  if (e.target.closest?.('.toggle-full, input')) return; // the switch handles itself; don't fight the keyboard
+  fsArmed = false;
+  enterFull();
+}, { capture: true });
 
 portraitPhone.addEventListener('change', (e) => {
   if (e.matches) pause(true);

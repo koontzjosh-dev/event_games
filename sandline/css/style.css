@@ -30,6 +30,8 @@ html, body {
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior: none;
+  /* No double-tap zoom: iOS Safari ignores user-scalable=no and can swallow quick taps on buttons. */
+  touch-action: manipulation;
 }
 
 canvas#game {
@@ -500,6 +502,13 @@ canvas#game {
     align-items: end;
   }
   .menu-col .section-label { margin-top: 0; }
+  .menu-col .rider .section-label { margin-top: 12px; }
+  .howto-extra { display: none; }
+  /* Room for the Music / Effects / Full screen switches above the time trials. */
+  .menu-col + .menu-col { padding-top: 34px; }
+  .level .card-meta { max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .sound-toggles { top: calc(10px + var(--safe-t)); gap: 6px; }
+  .sound-pill { padding: 5px 10px 5px 9px; font-size: 12px; gap: 6px; }
   .howto { margin: 8px 0 4px; padding: 8px 4px; }
   .howto li { gap: 4px; }
   .howto-icon { width: 26px; height: 26px; }
@@ -509,6 +518,12 @@ canvas#game {
   .howto-extra { margin: 0 0 8px; font-size: 11px; }
   .lan-card { display: none; }
   .board-link { margin-top: 6px; }
+}
+
+/* Landscape phones: keep buttons off the bottom edge, where a tap in Safari
+   brings back the toolbar instead of reaching the page. */
+@media (max-height: 480px) and (pointer: coarse) {
+  #menu { padding-bottom: calc(24px + var(--safe-b)); }
 }
 
 @media (max-height: 480px) {

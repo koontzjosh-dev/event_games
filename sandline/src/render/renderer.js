@@ -8,7 +8,7 @@ import { clamp, lerp, lerpAngle, easeOutBack, TAU, rgb } from '../core/math.js';
 import { RNG } from '../core/rng.js';
 import { DT, DAY_CYCLE_SECONDS, UNITS_PER_METER } from '../config.js';
 
-const SCARF_SEGMENTS = 8;
+const HAIR_SEGMENTS = 7;
 
 export class Renderer {
   constructor(canvas) {
@@ -16,7 +16,7 @@ export class Renderer {
     this.ctx = canvas.getContext('2d', { alpha: false });
     this.camera = new Camera();
     this.time = 0;
-    this.scarf = [];
+    this.hair = [];
     this.crouch = 0.3;
     this.lastPos = null;
     this.layerFns = new Map();
@@ -278,42 +278,109 @@ export class Renderer {
     }
   }
 
+  /**
+   * Grind rails are drawn as fossil spines: a sun-bleached backbone half-buried
+   * in the sand, ribs curving down into the dune, a tapering tail at the start
+   * and a skull at the far end. The rider grinds along the top of the spine.
+   */
   _rails(w, pal, view) {
     const ctx = this.ctx;
     ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
     for (const rail of w.rails) {
-      if (rail.x1 < view.left || rail.x0 > view.right) continue;
-      ctx.strokeStyle = pal.rock;
-      ctx.lineWidth = 5;
-      for (const [x, y] of [[rail.x0, rail.y0], [rail.x1, rail.y1]]) {
-        const g = w.groundY(x) ?? y + 120;
-        ctx.beginPath();
-        ctx.moveTo(x, y - 14);
-        ctx.lineTo(x, g + 10);
-        ctx.stroke();
-      }
-      ctx.strokeStyle = pal.rider;
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(rail.x0, rail.y0);
-      ctx.lineTo(rail.x1, rail.y1);
-      ctx.stroke();
-
+      if (rail.x1 + 40 < view.left || rail.x0 - 40 > view.right) continue;
       const len = Math.hypot(rail.x1 - rail.x0, rail.y1 - rail.y0);
       const ux = (rail.x1 - rail.x0) / len, uy = (rail.y1 - rail.y0) / len;
-      const colors = [pal.flagA, pal.flagB, pal.flagC];
-      let i = 0;
-      for (let d = 16; d < len - 10; d += 26, i++) {
-        const x = rail.x0 + ux * d, y = rail.y0 + uy * d;
-        const flutter = Math.sin(this.time * 6 + i * 0.9) * 2.5;
-        ctx.fillStyle = colors[i % 3];
+      const at = (d) => [rail.x0 + ux * d, rail.y0 + uy * d];
+      const groundAt = (x, y) => w.groundY(x) ?? y + 90;
+
+      // Leg bones holding the spine up at both ends.
+      for (const d of [10, len - 12]) {
+        const [x, y] = at(d);
+        const g = groundAt(x, y);
+        ctx.strokeStyle = pal.boneShade;
+        ctx.lineWidth = 6;
         ctx.beginPath();
-        ctx.moveTo(x - ux * 8, y - uy * 8 + 1);
-        ctx.lineTo(x + ux * 8, y + uy * 8 + 1);
-        ctx.lineTo(x + flutter, y + 17);
-        ctx.closePath();
+        ctx.moveTo(x, y + 3);
+        ctx.lineTo(x - 3, g + 10);
+        ctx.stroke();
+        ctx.fillStyle = pal.boneShade;
+        ctx.beginPath();
+        ctx.arc(x, y + 4, 4.5, 0, TAU);
         ctx.fill();
       }
+
+      // Ribs: pairs of arcs hanging from the spine; the far rib in shadow.
+      let i = 0;
+      for (let d = 24; d < len - 22; d += 22, i++) {
+        const [x, y] = at(d);
+        const g = groundAt(x, y);
+        const depth = clamp(g - y + 8, 14, 56) * (0.75 + 0.25 * Math.sin(i * 1.7));
+        for (const [col, off, wid] of [[pal.boneShade, 7, 2.6], [pal.bone, -5, 3.2]]) {
+          ctx.strokeStyle = col;
+          ctx.lineWidth = wid;
+          ctx.beginPath();
+          ctx.moveTo(x, y + 2);
+          ctx.quadraticCurveTo(x + off + 9, y + depth * 0.45, x + off, y + depth);
+          ctx.stroke();
+        }
+      }
+
+      // Backbone: a shaded bar with a knob for every vertebra.
+      ctx.strokeStyle = pal.boneShade;
+      ctx.lineWidth = 6.5;
+      ctx.beginPath();
+      ctx.moveTo(...at(-14));
+      ctx.lineTo(...at(len));
+      ctx.stroke();
+      ctx.strokeStyle = pal.bone;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(...at(-14));
+      ctx.lineTo(...at(len));
+      ctx.stroke();
+      ctx.fillStyle = pal.bone;
+      for (let d = 4; d < len; d += 11) {
+        const [x, y] = at(d);
+        ctx.beginPath();
+        ctx.arc(x, y - 1.2, 2.6, 0, TAU);
+        ctx.fill();
+      }
+
+      // Tail: shrinking vertebrae trailing back from the start.
+      for (let k = 1; k <= 4; k++) {
+        const [x, y] = at(-14 - k * 8);
+        ctx.beginPath();
+        ctx.arc(x, y + k * 1.6, 3.2 - k * 0.5, 0, TAU);
+        ctx.fill();
+      }
+
+      // Skull at the far end, facing on down the slope.
+      const [sx, sy] = at(len + 12);
+      ctx.save();
+      ctx.translate(sx, sy);
+      ctx.rotate(Math.atan2(uy, ux));
+      ctx.fillStyle = pal.bone;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 13, 9, 0, 0, TAU);
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(6, -3);
+      ctx.quadraticCurveTo(22, -1, 24, 5); // snout
+      ctx.lineTo(8, 7);
+      ctx.closePath();
+      ctx.fill();
+      ctx.strokeStyle = pal.bone;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(-4, -7);
+      ctx.quadraticCurveTo(-12, -20, -2, -24); // horn
+      ctx.stroke();
+      ctx.fillStyle = pal.boneShade;
+      ctx.beginPath();
+      ctx.arc(3, -1.5, 3, 0, TAU); // eye socket
+      ctx.fill();
+      ctx.restore();
     }
   }
 
@@ -393,8 +460,8 @@ export class Renderer {
       y = cy + 22 * Math.cos(ang);
     }
 
-    // Scarf: chain of points trailing the neck in world space.
-    const nlx = 4 + c * 3, nly = -42 + c * 10;
+    // Ponytail: chain of points trailing the back of the head in world space.
+    const nlx = -1 + c * 5, nly = -52 + c * 13;
     const cos = Math.cos(ang), sin = Math.sin(ang);
     const nx = x + nlx * cos - nly * sin, ny = y + nlx * sin + nly * cos;
     let mvx = 1, mvy = 0;
@@ -403,22 +470,24 @@ export class Renderer {
       if (m > 0.01 && m < 200) { mvx = dx / m; mvy = dy / m; }
     }
     this.lastPos = { x, y };
-    if (this.scarfGame !== game) {
-      this.scarf = Array.from({ length: SCARF_SEGMENTS }, (_, i) => ({ x: nx - i * 6, y: ny }));
-      this.scarfGame = game;
+    if (this.hairGame !== game) {
+      this.hair = Array.from({ length: HAIR_SEGMENTS }, (_, i) => ({ x: nx - i * 4, y: ny + i * 2 }));
+      this.hairGame = game;
     }
-    const seg = 6.5;
-    this.scarf[0].x = nx;
-    this.scarf[0].y = ny;
-    for (let i = 1; i < SCARF_SEGMENTS; i++) {
-      const prev = this.scarf[i - 1], pt = this.scarf[i];
-      const wave = Math.sin(this.time * 13 - i * 0.9) * 1.8 * (i / SCARF_SEGMENTS);
-      const tx = prev.x - mvx * seg - mvy * wave, ty = prev.y - mvy * seg + mvx * wave - 0.8;
-      const k = 1 - Math.exp(-30 * dt);
+    const seg = 4.2;
+    this.hair[0].x = nx;
+    this.hair[0].y = ny;
+    for (let i = 1; i < HAIR_SEGMENTS; i++) {
+      const prev = this.hair[i - 1], pt = this.hair[i];
+      const f = i / HAIR_SEGMENTS;
+      // Streams back from the motion with a soft S-wave and a droop toward the tip.
+      const wave = Math.sin(this.time * 9 - i * 1.25) * (0.8 + 2.2 * f);
+      const tx = prev.x - mvx * seg - mvy * wave, ty = prev.y - mvy * seg + mvx * wave + 1.1 + 1.4 * f;
+      const k = 1 - Math.exp(-22 * dt);
       pt.x += (tx - pt.x) * k;
       pt.y += (ty - pt.y) * k;
       const dx = pt.x - prev.x, dy = pt.y - prev.y, d = Math.hypot(dx, dy);
-      if (d > seg * 1.4) { pt.x = prev.x + (dx / d) * seg * 1.4; pt.y = prev.y + (dy / d) * seg * 1.4; }
+      if (d > seg * 1.12) { pt.x = prev.x + (dx / d) * seg * 1.12; pt.y = prev.y + (dy / d) * seg * 1.12; }
     }
 
     const blink = p.invuln > 0 && Math.sin(this.time * 28) > 0 ? 0.35 : 1;
@@ -435,16 +504,17 @@ export class Renderer {
       ctx.fill();
     }
 
-    ctx.strokeStyle = pal.accent;
+    // Ponytail: a tapered lock, thick at the tie and thin at the tip.
+    ctx.strokeStyle = pal.hair;
     ctx.lineCap = 'round';
-    for (let i = 1; i < SCARF_SEGMENTS; i++) {
-      ctx.lineWidth = 4.2 * (1 - i / (SCARF_SEGMENTS + 1)) + 0.6;
+    for (let i = 1; i < HAIR_SEGMENTS; i++) {
+      ctx.lineWidth = 5.6 * Math.sin(Math.PI * (0.25 + 0.75 * (1 - i / HAIR_SEGMENTS))) + 0.8;
       ctx.beginPath();
-      ctx.moveTo(this.scarf[i - 1].x, this.scarf[i - 1].y);
-      ctx.lineTo(this.scarf[i].x, this.scarf[i].y);
+      ctx.moveTo(this.hair[i - 1].x, this.hair[i - 1].y);
+      ctx.lineTo(this.hair[i].x, this.hair[i].y);
       ctx.stroke();
     }
-    drawRider(ctx, x, y, ang, c, pal.rider, pal.board);
+    drawRider(ctx, x, y, ang, c, pal.rider, pal.board, { hair: pal.hair, lens: pal.lens });
     ctx.globalAlpha = 1;
   }
 
@@ -562,7 +632,7 @@ export class Renderer {
 }
 
 /** Rider in local space: origin = board contact point, -y = up. c = crouch 0..1. */
-export function drawRider(ctx, x, y, ang, c, body, board) {
+export function drawRider(ctx, x, y, ang, c, body, board, look = null) {
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(ang);
@@ -606,12 +676,39 @@ export function drawRider(ctx, x, y, ang, c, body, board) {
   ctx.lineTo(lean + 12, shY + 8 - c * 2);
   ctx.stroke();
 
+  const hx = lean + 2;
   ctx.beginPath();
-  ctx.arc(lean + 2, headY, 6.3, 0, TAU);
+  ctx.arc(hx, headY, 6.3, 0, TAU);
   ctx.fill();
-  // beanie bobble
-  ctx.beginPath();
-  ctx.arc(lean - 1, headY - 6.5, 2.4, 0, TAU);
-  ctx.fill();
+  if (look) {
+    // Hair: swept over the top and back of the head, gathered into the tie.
+    ctx.fillStyle = look.hair;
+    ctx.beginPath();
+    ctx.arc(hx, headY, 6.9, Math.PI * 0.82, Math.PI * 1.88);
+    ctx.quadraticCurveTo(hx + 1, headY - 2.5, hx - 4, headY - 1);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(hx - 5.6, headY - 3.4, 2.1, 0, TAU); // the tie
+    ctx.fillStyle = body;
+    ctx.fill();
+    // Off-road goggles: strap round the head, tinted lens at the front, glint.
+    ctx.strokeStyle = body;
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(hx - 6.6, headY - 0.6);
+    ctx.lineTo(hx + 3, headY - 0.9);
+    ctx.stroke();
+    ctx.fillStyle = body;
+    ctx.beginPath();
+    ctx.roundRect(hx + 1.2, headY - 3.6, 7.4, 5.4, 2.2);
+    ctx.fill();
+    ctx.fillStyle = look.lens;
+    ctx.beginPath();
+    ctx.roundRect(hx + 2.4, headY - 2.6, 5.4, 3.4, 1.5);
+    ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    ctx.fillRect(hx + 5.6, headY - 2.2, 1.2, 1.2);
+  }
   ctx.restore();
 }

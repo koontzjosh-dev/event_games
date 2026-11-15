@@ -6,7 +6,7 @@
 
 import { randomSeed } from '../core/rng.js';
 
-/** Classic Alto-style: random course, runs until you crash. */
+/** Classic endless slope run: random course, runs until you crash. */
 export class EndlessMode {
   constructor() {
     this.kind = 'endless';

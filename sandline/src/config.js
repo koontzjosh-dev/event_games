@@ -14,7 +14,7 @@ export const PHYS = {
   jumpHoldGravity: 0.5,
   jumpBuffer: 0.14,
 
-  // Ground speed model. The rider never stops (like Alto): slopes add speed,
+  // Ground speed model. The rider never stops (momentum runner): slopes add speed,
   // drag pulls back toward cruise speed.
   cruiseSpeed: 440,
   cruiseAccel: 300,

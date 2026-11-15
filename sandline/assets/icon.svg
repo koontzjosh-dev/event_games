@@ -12,7 +12,10 @@
   <g transform="translate(205 333) rotate(-14)" stroke-linecap="round" fill="none">
     <path d="M-44 -6 L44 -6" stroke="#f3d6b8" stroke-width="9"/>
     <path d="M-14 -12 L-6 -46 M14 -12 L6 -46 M0 -46 L6 -78" stroke="#120b18" stroke-width="11"/>
+    <path d="M-2 -98 Q-26 -96 -40 -84 Q-50 -76 -62 -80" stroke="#c79a55" stroke-width="8"/>
     <circle cx="10" cy="-92" r="12" fill="#120b18"/>
-    <path d="M4 -76 Q-30 -84 -58 -74" stroke="#ffb347" stroke-width="7"/>
+    <path d="M-2.5 -95 A13 13 0 0 1 21 -99 Q11 -97 1 -94 Z" fill="#c79a55" stroke="#c79a55" stroke-width="3"/>
+    <rect x="12" y="-98" width="15" height="10" rx="4" fill="#120b18"/>
+    <rect x="14.5" y="-96" width="10" height="6" rx="2.5" fill="#ffb347"/>
   </g>
 </svg>

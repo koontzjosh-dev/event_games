@@ -12,7 +12,7 @@ const PALETTES = {
     ground: '#3a2d4a', groundBand: '#4f3d61', groundEdge: '#a68bbb',
     rock: '#271d33', rockLight: '#5a4670', rider: '#1b1424', board: '#e9d7c3',
     accent: '#ff6f61', spray: '#d9c3d6', mote: '#fff3e6', coin: '#ffd36b',
-    flagA: '#ff6f61', flagB: '#f6e3c8', flagC: '#7cc6e8', balloon: '#ff8a7a',
+    bone: '#e6d6cf', boneShade: '#a991a6', hair: '#b8956a', lens: '#ff8f5a', balloon: '#ff8a7a',
     stars: 0.25, sunX: 0.24, sunY: 0.6, sunR: 0.05, glow: 0.75,
   },
   day: {
@@ -21,7 +21,7 @@ const PALETTES = {
     ground: '#9b5a36', groundBand: '#b06d43', groundEdge: '#eab07a',
     rock: '#5e3420', rockLight: '#9a6040', rider: '#2c1a10', board: '#f6ead6',
     accent: '#e2463c', spray: '#f0cf9e', mote: '#fff8ea', coin: '#ffcf4a',
-    flagA: '#e2463c', flagB: '#fff4de', flagC: '#2f8fc4', balloon: '#e8584a',
+    bone: '#f3e6d0', boneShade: '#c9a983', hair: '#c79a55', lens: '#ff7a3d', balloon: '#e8584a',
     stars: 0, sunX: 0.62, sunY: 0.17, sunR: 0.045, glow: 0.55,
   },
   dusk: {
@@ -30,7 +30,7 @@ const PALETTES = {
     ground: '#2b1c37', groundBand: '#3d2849', groundEdge: '#94608a',
     rock: '#1a1124', rockLight: '#4a2f52', rider: '#120b18', board: '#f3d6b8',
     accent: '#ffb347', spray: '#d79a9a', mote: '#ffd9b8', coin: '#ffc85a',
-    flagA: '#ffb347', flagB: '#ffe6cc', flagC: '#ff6f61', balloon: '#ffb347',
+    bone: '#ecd2c0', boneShade: '#9c6f86', hair: '#b58a52', lens: '#ffb347', balloon: '#ffb347',
     stars: 0.15, sunX: 0.72, sunY: 0.56, sunR: 0.06, glow: 0.95,
   },
   night: {
@@ -39,7 +39,7 @@ const PALETTES = {
     ground: '#10152c', groundBand: '#18203d', groundEdge: '#5568aa',
     rock: '#0a0d1e', rockLight: '#2c3762', rider: '#04060d', board: '#c8d4ff',
     accent: '#7fd1ff', spray: '#8ea2d8', mote: '#cfe0ff', coin: '#ffe08a',
-    flagA: '#7fd1ff', flagB: '#e8eeff', flagC: '#c49bff', balloon: '#c49bff',
+    bone: '#bcc6e6', boneShade: '#5d6a9c', hair: '#7c7058', lens: '#7fd1ff', balloon: '#c49bff',
     stars: 1, sunX: 0.8, sunY: 0.2, sunR: 0.035, glow: 0.45,
   },
 };
@@ -61,7 +61,7 @@ export const THEMES = {
 };
 
 export const SKINS = {
-  classic: { scarf: 'accent', board: 'board', body: 'rider' },
+  classic: { hair: 'hair', lens: 'lens', board: 'board', body: 'rider' },
 };
 
 // ---------------------------------------------------------------- palettes

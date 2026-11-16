@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#26204a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Sandline" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Sandline Paper</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+  <link rel="apple-touch-icon" href="assets/icon-180.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="game" aria-label="Game"></canvas>
+
+  <!-- In-run HUD -->
+  <div id="hud" class="hidden">
+    <div class="hud-left">
+      <div id="hud-score" class="hud-score">0</div>
+      <div id="hud-sub" class="hud-sub"></div>
+    </div>
+    <div class="hud-center">
+      <div id="hud-combo" class="hud-combo"></div>
+    </div>
+    <div class="hud-right">
+      <div id="hud-timer" class="hud-timer"></div>
+      <div id="hud-ghost" class="hud-ghost"></div>
+      <button id="btn-pause" class="icon-btn" aria-label="Pause">
+        <svg viewBox="0 0 24 24" width="18" height="18"><rect x="6" y="5" width="4" height="14" rx="1.2"/><rect x="14" y="5" width="4" height="14" rx="1.2"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- First-runs coaching hint (bottom centre) -->
+  <div id="hint" class="hint" aria-live="polite"></div>
+
+  <!-- Title / mode select -->
+  <section id="menu" class="screen">
+    <div class="sound-toggles">
+      <button class="sound-pill toggle-music" aria-pressed="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 17.5a2.5 2.5 0 1 1-2.5-2.5c.53 0 1 .16 1.5.43V5l11-2v12.5a2.5 2.5 0 1 1-2.5-2.5c.53 0 1 .16 1.5.43V6.4l-9 1.64z"/></svg><span class="label">Music</span><span class="state">On</span></button>
+      <button class="sound-pill toggle-sfx" aria-pressed="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg><span class="label">Effects</span><span class="state">On</span></button>
+      <button class="sound-pill toggle-full hidden" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M4 9V4h5v2H6v3zm11-5h5v5h-2V6h-3zM4 15h2v3h3v2H4zm14 0h2v5h-5v-2h3z"/></svg><span class="label">Full screen</span><span class="state">Off</span></button>
+    </div>
+
+    <div class="menu-wrap">
+      <div class="menu-col">
+        <header class="title">
+          <h1>Sandline</h1>
+        </header>
+
+        <ul class="howto" aria-label="How to ride">
+          <li>
+            <span class="howto-icon tap" aria-hidden="true"><i></i></span>
+            <span><b class="k-press">Tap</b><em>Jump</em></span>
+          </li>
+          <li>
+            <span class="howto-icon spin" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.05-4.95" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M19.5 3.5v4.5H15" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+            <span><b class="k-hold">Hold in the air</b><em>Backflip</em></span>
+          </li>
+          <li>
+            <span class="howto-icon land" aria-hidden="true">
+              <svg viewBox="0 0 24 24"><path d="M3 18c4-1 8-3.5 18-3" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M8 13.5h8" stroke="#ffb347" stroke-width="2.4" stroke-linecap="round"/></svg>
+            </span>
+            <span><b>Land upright</b><em>Flips = speed boost</em></span>
+          </li>
+        </ul>
+        <p class="howto-extra">Jump rocks &amp; chasms · grind the light strings · bounce off balloons</p>
+
+        <button id="btn-endless" class="card card-primary">
+          <span class="card-kicker">Endless</span>
+          <span class="card-title">Ride until you fall</span>
+          <span id="endless-best" class="card-meta"></span>
+        </button>
+        <div class="rider">
+          <label for="pname" class="section-label">Rider name</label>
+          <div class="rider-row">
+            <input id="pname" type="text" maxlength="18" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="done" />
+            <button id="reroll" class="icon-btn" type="button" aria-label="New random name" title="New random name">🎲</button>
+          </div>
+          <p id="pname-note" class="pname-note" aria-live="polite"></p>
+        </div>
+      </div>
+
+      <div class="menu-col">
+        <h2 class="section-label">Time Trials</h2>
+        <div id="level-list" class="level-list"></div>
+        <a class="board-link" href="leaderboard.html" target="_blank" rel="noopener">🏆 Leaderboard</a>
+        <p id="lan-card" class="lan-card hidden"></p>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pause -->
+  <section id="pause" class="screen hidden">
+    <div class="panel">
+      <h2>Paused</h2>
+      <button id="btn-resume" class="btn btn-primary">Resume</button>
+      <button id="btn-restart" class="btn">Restart</button>
+      <div class="panel-toggles">
+        <button class="sound-pill toggle-music" aria-pressed="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M9 17.5a2.5 2.5 0 1 1-2.5-2.5c.53 0 1 .16 1.5.43V5l11-2v12.5a2.5 2.5 0 1 1-2.5-2.5c.53 0 1 .16 1.5.43V6.4l-9 1.64z"/></svg><span class="label">Music</span><span class="state">On</span></button>
+        <button class="sound-pill toggle-sfx" aria-pressed="true"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 2.5l1.9 5.6 5.6 1.9-5.6 1.9L12 17.5l-1.9-5.6L4.5 10l5.6-1.9zM18.5 15l.9 2.6 2.6.9-2.6.9-.9 2.6-.9-2.6-2.6-.9 2.6-.9z"/></svg><span class="label">Effects</span><span class="state">On</span></button>
+      </div>
+      <button id="btn-quit" class="btn btn-ghost">Menu</button>
+    </div>
+  </section>
+
+  <!-- Results -->
+  <section id="results" class="screen hidden">
+    <div class="panel panel-results">
+      <div class="res-main">
+      <p id="res-kicker" class="res-kicker"></p>
+      <div id="res-score" class="res-score">0</div>
+      <p id="res-badge" class="res-badge hidden">New best</p>
+      <p id="res-vs" class="res-vs"></p>
+      <dl class="res-stats">
+        <div><dt>Distance</dt><dd id="res-dist"></dd></div>
+        <div><dt>Coins</dt><dd id="res-coins"></dd></div>
+        <div><dt>Best combo</dt><dd id="res-combo"></dd></div>
+        <div><dt>Best trick</dt><dd id="res-trick"></dd></div>
+      </dl>
+      <button id="btn-retry" class="btn btn-primary">Ride again</button>
+      <button id="btn-menu" class="btn btn-ghost">Menu</button>
+      </div>
+      <div class="res-top">
+        <p class="res-kicker">Leaderboard</p>
+        <p id="res-top-t" class="res-top-t"></p>
+        <ol id="res-top-list" class="res-top-list"></ol>
+      </div>
+    </div>
+  </section>
+
+  <!-- Portrait on a phone: ask to rotate (the game is landscape-only) -->
+  <section id="rotate" class="rotate" aria-live="assertive">
+    <div class="rotate-phone" aria-hidden="true"><span></span></div>
+    <p class="rotate-title">Turn your phone sideways</p>
+    <p class="rotate-sub">Sandline plays in landscape.</p>
+  </section>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

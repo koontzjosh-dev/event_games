@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Sandline Paper · Leaderboard</title>
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml" />
+<!--
+  Big-screen leaderboard for Sandline: the top riders on every course.
+  Reads the same Google Sheet (Apps Script) as the slingshot games and Critter Kart, game id 'sandline'.
+  Level numbers: 1 = Endless, then each time trial's `code` in src/game/levels.js. Higher score wins.
+  URL options: ?demo (fake data)  ?api=... (another Sheet)  ?limit=10
+  Refreshes every 30 seconds; safe to leave open on a TV at an event.
+-->
+<script>
+const CONFIG = {
+  api: 'https://script.google.com/macros/s/AKfycbz3hC8h7GBVOdxbrVbQqtGk5qSY6XHyEmRoqYtrmfn3VXKYvr4rxbqqStQZpNvQEC8/exec',
+  game: 'sandline-paper',
+  refreshSecs: 30,
+  // keep in sync with src/game/levels.js (code -> name)
+  boards: [
+    { code: 1, name: 'Endless', note: 'Ride until you fall', color: '#ffb347' },
+    { code: 2, name: 'Golden Dunes', note: '90 s time trial', color: '#eab07a' },
+    { code: 3, name: 'Ember Ridge', note: '120 s time trial', color: '#ff8a6a' },
+    { code: 4, name: 'Moonlit Drift', note: '90 s time trial', color: '#9fb4ff' },
+  ],
+};
+</script>
+<style>
+:root { --ink: #fff; --dim: rgba(255,255,255,.66); --faint: rgba(255,255,255,.4); --card: rgba(20,14,34,.42); --line: rgba(255,255,255,.14); }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; color: var(--ink); font-family: "Avenir Next", "Avenir", "Segoe UI", system-ui, sans-serif; }
+body { background: linear-gradient(180deg, #26204a 0%, #5a3152 45%, #c06b72 80%, #f28a5c 100%) fixed; }
+main { max-width: 1600px; margin: 0 auto; padding: clamp(16px, 3vw, 48px); }
+header { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: clamp(16px, 2.4vw, 34px); }
+h1 { margin: 0; font-size: clamp(34px, 5.5vw, 80px); font-weight: 300; letter-spacing: .18em; text-transform: uppercase; line-height: 1; }
+.sub { margin-top: 8px; color: var(--dim); font-size: clamp(13px, 1.3vw, 18px); }
+.stats { display: flex; gap: clamp(10px, 1.6vw, 22px); }
+.stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 18px; min-width: 110px; }
+.stat b { display: block; font-size: clamp(22px, 2.8vw, 42px); font-weight: 500; font-variant-numeric: tabular-nums; line-height: 1.1; }
+.stat span { color: var(--dim); font-size: clamp(10px, .9vw, 13px); letter-spacing: .16em; text-transform: uppercase; }
+.boards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: clamp(12px, 1.8vw, 26px); }
+.board { background: var(--card); border: 1px solid var(--line); border-radius: 20px; padding: clamp(14px, 1.6vw, 24px); backdrop-filter: blur(10px); }
+.board h2 { margin: 0; font-size: clamp(18px, 1.8vw, 28px); font-weight: 500; }
+.board .note { color: var(--dim); font-size: clamp(11px, 1vw, 14px); letter-spacing: .14em; text-transform: uppercase; margin: 4px 0 12px; }
+.board .bar { height: 3px; border-radius: 2px; margin-bottom: 12px; }
+ol { list-style: none; margin: 0; padding: 0; }
+li { display: grid; grid-template-columns: 1.7em 1fr auto; gap: 10px; align-items: baseline; padding: clamp(6px, .7vw, 10px) 2px; border-bottom: 1px solid var(--line); font-size: clamp(15px, 1.5vw, 24px); }
+li:last-child { border-bottom: 0; }
+li .rk { color: var(--faint); font-weight: 600; text-align: center; }
+li:nth-child(1) .rk { color: #ffd25a; } li:nth-child(2) .rk { color: #e3e8ef; } li:nth-child(3) .rk { color: #e0a26a; }
+li .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+li .sc { font-variant-numeric: tabular-nums; font-weight: 600; }
+.empty { color: var(--dim); font-size: 16px; padding: 14px 0; }
+.foot { color: var(--faint); font-size: 13px; margin-top: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>Sandline</h1><div class="sub" id="sub">Top riders on every course</div></div>
+    <div class="stats" id="stats"></div>
+  </header>
+  <div class="boards" id="boards"></div>
+  <div class="foot" id="foot">Loading…</div>
+</main>
+<script>
+const q = new URLSearchParams(location.search);
+const api = q.get('api') || CONFIG.api, demo = q.has('demo'), limit = Math.min(20, Number(q.get('limit')) || 10);
+const fmt = (n) => Math.round(n || 0).toLocaleString('en-US');
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function get(params) {
+  if (demo) return fake(params);
+  const u = api + (api.includes('?') ? '&' : '?') + new URLSearchParams(Object.assign({ game: CONFIG.game }, params));
+  const r = await fetch(u, { cache: 'no-store' });
+  return r.json();
+}
+function fake(p) {
+  const names = ['Dusty Fox 42', 'Josh', 'Golden Gecko 17', 'Sarah', 'Swift Hawk 88', 'Mellow Owl 23', 'Coach K', 'Starry Lynx 61', 'Breezy Hare 30', 'Sandy Camel 12'];
+  if (p.action === 'leaderboard') return { top: names.map((n, i) => ({ name: names[(i + Number(p.level)) % names.length], score: 60000 - p.level * 4000 - i * 4200 })).slice(0, limit) };
+  return { plays: 842, players: 213, playsToday: 77 };
+}
+
+function draw(boards, stats) {
+  document.getElementById('stats').innerHTML = stats ? [
+    ['Runs', stats.plays], ['Riders', stats.players], ['Today', stats.playsToday],
+  ].map(([k, v]) => `<div class="stat"><b>${fmt(v)}</b><span>${k}</span></div>`).join('') : '';
+  document.getElementById('boards').innerHTML = CONFIG.boards.map((b, i) => {
+    const top = boards[i];
+    const rows = !top ? '<div class="empty">Couldn’t load.</div>'
+      : top.length ? '<ol>' + top.map((x, k) => `<li><span class="rk">${k + 1}</span><span class="nm">${esc(x.name)}</span><span class="sc">${fmt(x.score)}</span></li>`).join('') + '</ol>'
+      : '<div class="empty">No scores yet. Be the first!</div>';
+    return `<section class="board"><h2>${esc(b.name)}</h2><div class="note">${esc(b.note)}</div><div class="bar" style="background:${b.color}"></div>${rows}</section>`;
+  }).join('');
+}
+
+async function load() {
+  const boards = await Promise.all(CONFIG.boards.map((b) => get({ action: 'leaderboard', level: b.code, limit }).then((j) => j.top || []).catch(() => null)));
+  const stats = await get({ action: 'stats' }).catch(() => null);
+  draw(boards, stats);
+  document.getElementById('foot').textContent = (demo ? 'Demo data · ' : '') + 'Updated ' + new Date().toLocaleTimeString() + ' · refreshes every ' + CONFIG.refreshSecs + ' s';
+}
+load();
+setInterval(load, CONFIG.refreshSecs * 1000);
+</script>
+</body>
+</html>
